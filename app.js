@@ -948,6 +948,14 @@
     // 1. スマホ等（Web Share API でファイル共有可能）: 1タップで画像＋テキストを直接シェア
     if (canNativeShareFile(state.cardFile)) {
       event.preventDefault();
+      // Facebook等、共有テキストが反映されないSNS向けに本文をクリップボードへも自動コピー
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(state.shareFullText).catch(() => {});
+        }
+      } catch {
+        // コピー失敗時もシェア処理自体は継続
+      }
       navigator
         .share({
           files: [state.cardFile],

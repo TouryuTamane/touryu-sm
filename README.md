@@ -1,13 +1,13 @@
 # touryu-sm（BAR TOURYU）
 
 大人の隠れ家バーをコンセプトにした、S/M・Dom/Sub 深層特性分析 Web アプリです。  
-日常シチュエーション 5 問の回答をもとに、Cloudflare Workers AI（`@cf/google/gemma-3-12b-it`）を 1 回だけ呼び出して分析し、LUNA 風の方眼紙 2 次元象限マップと 4 軸パラメーターを生成します。
+日常シチュエーション 5 問の回答をもとに、Cloudflare Workers AI（`@cf/google/gemma-4-26b-a4b-it`）を 1 回だけ呼び出して分析し、LUNA 風の方眼紙 2 次元象限マップと 4 軸パラメーターを生成します。
 
 ## 技術構成
 
 - **フロントエンド**: ビルド不要の静的 HTML / CSS / Vanilla JS（`index.html`, `style.css`, `app.js`）
 - **バックエンド**: Cloudflare Pages Functions（`functions/api/diagnose.js`）
-- **AI 推論**: Cloudflare Workers AI（バインディング名 `AI` / モデル `@cf/google/gemma-3-12b-it`）
+- **AI 推論**: Cloudflare Workers AI（バインディング名 `AI` / モデル `@cf/google/gemma-4-26b-a4b-it`）
 - **Neurons 無料枠対策**:
   - 5 問の提示と UI 進行はすべてフロントエンドで固定処理
   - 5 問回答完了時に `/api/diagnose` を 1 回だけ呼び出す設計

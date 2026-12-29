@@ -136,16 +136,16 @@ body {
 }
 
 /* 画面切替 */
+[hidden] {
+  display: none !important;
+}
+
 .screen {
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
   animation: fadeUp 0.4s ease both;
-}
-
-.screen[hidden] {
-  display: none;
 }
 
 @keyframes fadeUp {
@@ -692,10 +692,30 @@ body {
 }
 
 .fallback-message {
-  margin: 0 0 24px;
+  margin: 0 0 18px;
   font-size: 14px;
   color: var(--text-muted);
   line-height: 1.8;
+  white-space: pre-line;
+}
+
+.fallback-detail {
+  margin: 0 0 22px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: #ff9cb2;
+  text-align: left;
+  word-break: break-word;
+}
+
+.fallback-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 /* フッター */

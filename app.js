@@ -123,8 +123,11 @@
     btnSavePng: document.getElementById('btn-save-png'),
     btnShareX: document.getElementById('btn-share-x'),
     btnRetry: document.getElementById('btn-retry'),
+    fallbackEyebrow: document.getElementById('fallback-eyebrow'),
     fallbackTitle: document.getElementById('fallback-title'),
     fallbackMessage: document.getElementById('fallback-message'),
+    fallbackDetail: document.getElementById('fallback-detail'),
+    btnFallbackRetry: document.getElementById('btn-fallback-retry'),
     btnFallbackBack: document.getElementById('btn-fallback-back')
   };
 
@@ -251,7 +254,13 @@
 
       if (!res.ok || data.error) {
         stopLoadingCycle();
-        renderFallback(data.title, data.message);
+        renderFallback({
+          errorCode: data.error || `HTTP_${res.status}`,
+          status: data.status || res.status,
+          title: data.title,
+          message: data.message,
+          detail: data.detail
+        });
         return;
       }
 
@@ -268,22 +277,45 @@
       state.result = normalized;
       stopLoadingCycle();
       renderResult(normalized);
-    } catch (_err) {
+    } catch (err) {
       stopLoadingCycle();
-      renderFallback(
-        '本日のカウンセリングは満員です',
-        'すまないね、今夜はカウンターが混み合っているようだ。\n少し時間をおくか、翌朝9時のリセット後にまた顔を出しておくれ。'
-      );
+      renderFallback({
+        errorCode: 'NETWORK_ERROR',
+        status: 0,
+        title: 'カウンターとの通信が途切れてしまったよ',
+        message: '通信状況が不安定なようだね。少し待ってからもう一度試してみておくれ。',
+        detail: String(err?.message || 'Network error')
+      });
     }
   }
 
-  function renderFallback(title, message) {
+  function renderFallback(info = {}) {
     el.resultContent.hidden = true;
     el.resultFallback.hidden = false;
-    el.fallbackTitle.textContent = title || '本日のカウンセリングは満員です';
+
+    const isCapacity = info.errorCode === 'CAPACITY_REACHED';
+    el.fallbackEyebrow.textContent = isCapacity ? 'CLOSED FOR TONIGHT' : 'TROUBLE AT THE BAR';
+    el.fallbackTitle.textContent =
+      info.title || (isCapacity ? '本日のカウンセリングは満員です' : '診断中にエラーが発生しました');
     el.fallbackMessage.textContent =
-      message ||
-      '本日のカウンセリングは満員です（翌朝9時にリセットされます）。\nまた明日の夜、静かなカウンターで待っているよ。';
+      info.message ||
+      (isCapacity
+        ? '本日のカウンセリングは満員です（翌朝9時にリセットされます）。\nまた明日の夜、静かなカウンターで待っているよ。'
+        : '一時的なエラーが発生したようだ。もう一度試してみておくれ。');
+
+    if (!isCapacity && (info.detail || info.status)) {
+      const parts = [];
+      if (info.status) parts.push(`HTTP ${info.status}`);
+      if (info.errorCode) parts.push(info.errorCode);
+      if (info.detail) parts.push(info.detail);
+      el.fallbackDetail.textContent = parts.join(' / ');
+      el.fallbackDetail.hidden = false;
+    } else {
+      el.fallbackDetail.textContent = '';
+      el.fallbackDetail.hidden = true;
+    }
+
+    el.btnFallbackRetry.hidden = isCapacity;
     showScreen('result');
   }
 
@@ -723,5 +755,6 @@
 
   el.btnSavePng.addEventListener('click', exportResultCardPng);
   el.btnRetry.addEventListener('click', resetAll);
+  el.btnFallbackRetry.addEventListener('click', submitDiagnosis);
   el.btnFallbackBack.addEventListener('click', resetAll);
 })();

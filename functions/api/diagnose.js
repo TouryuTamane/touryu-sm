@@ -1,4 +1,4 @@
-const MODEL_ID = '@cf/google/gemma-3-12b-it';
+const MODEL_ID = '@cf/google/gemma-4-26b-a4b-it';
 
 const SYSTEM_PROMPT = `あなたは隠れ家バーのマスター。ユーザーの日常シチュエーション5問の回答からS/M・Dom/Sub特性を分析し、必ず以下のJSONのみを出力してください（マークダウンのコードブロック、前置き、解説は一切不要）。
 {
@@ -13,6 +13,7 @@ const SYSTEM_PROMPT = `あなたは隠れ家バーのマスター。ユーザー
 
 const CAPACITY_FALLBACK = {
   error: 'CAPACITY_REACHED',
+  status: 429,
   title: '本日のカウンセリングは満員です',
   message:
     '本日のカウンセリングは満員です（翌朝9時にリセットされます）。\nすまないね、また明日の夜、静かなカウンターで待っているよ。'
@@ -41,15 +42,48 @@ function sanitizeText(value, maxLen = 160) {
     .slice(0, maxLen);
 }
 
+function extractMessageContent(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part.text === 'string') return part.text;
+        return '';
+      })
+      .join('\n');
+  }
+  return '';
+}
+
 function extractAiText(aiResult) {
   if (!aiResult) return '';
   if (typeof aiResult === 'string') return aiResult;
-  if (typeof aiResult.response === 'string') return aiResult.response;
+
+  // Workers AI 標準形式 ({ response: "..." | {...} })
+  if (typeof aiResult.response === 'string' && aiResult.response.trim()) {
+    return aiResult.response;
+  }
   if (aiResult.response && typeof aiResult.response === 'object') {
     return JSON.stringify(aiResult.response);
   }
-  const choiceContent = aiResult.choices?.[0]?.message?.content;
-  if (typeof choiceContent === 'string') return choiceContent;
+
+  // OpenAI 互換形式 ({ choices: [{ message: { content } }] } または { result: { choices: ... } })
+  const choices = aiResult.choices || aiResult.result?.choices;
+  if (Array.isArray(choices) && choices.length > 0) {
+    const msg = choices[0]?.message || choices[0];
+    const primary = extractMessageContent(msg?.content);
+    if (primary.trim()) return primary;
+    if (typeof msg?.text === 'string' && msg.text.trim()) return msg.text;
+    if (typeof msg?.reasoning_content === 'string' && msg.reasoning_content.trim()) {
+      return msg.reasoning_content;
+    }
+  }
+
+  if (typeof aiResult.output_text === 'string' && aiResult.output_text.trim()) {
+    return aiResult.output_text;
+  }
+
   return '';
 }
 
@@ -59,13 +93,27 @@ function parseDiagnosisJson(rawText) {
     .replace(/```/g, '')
     .trim();
 
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  if (start === -1 || end === -1 || end <= start) {
-    throw new Error('JSON object not found in AI response');
+  if (!cleaned) {
+    throw new Error('AI response text was empty');
   }
 
-  const parsed = JSON.parse(cleaned.slice(start, end + 1));
+  let parsed = null;
+  // まずそのままJSONとして試す
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    // 前後に余計なテキストがある場合は最初の { から最後の } を抽出
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start === -1 || end === -1 || end <= start) {
+      throw new Error(`JSON object not found in AI response: ${cleaned.slice(0, 120)}`);
+    }
+    parsed = JSON.parse(cleaned.slice(start, end + 1));
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Parsed AI response is not a JSON object');
+  }
 
   const title = sanitizeText(parsed.title, 40) || '静謐な夜の観測者';
   const analysis =
@@ -88,13 +136,13 @@ function parseDiagnosisJson(rawText) {
 
 function isQuotaOrCapacityError(err) {
   const msg = String(err?.message || err || '');
+  const lower = msg.toLowerCase();
   return (
     msg.includes('1027') ||
-    msg.includes('429') ||
-    msg.toLowerCase().includes('neuron') ||
-    msg.toLowerCase().includes('quota') ||
-    msg.toLowerCase().includes('rate limit') ||
-    msg.toLowerCase().includes('capacity')
+    lower.includes('neuron') ||
+    lower.includes('daily free allocation') ||
+    lower.includes('quota exceeded') ||
+    lower.includes('rate limit')
   );
 }
 
@@ -105,9 +153,11 @@ export async function onRequestPost(context) {
     return jsonResponse(
       {
         error: 'AI_BINDING_MISSING',
+        status: 503,
         title: '本日のカウンセリングは準備中です',
         message:
-          'すまないね、まだバーのカウンターが開店準備中のようだ。\nCloudflare Pages の Workers AI バインディング（AI）を確認しておくれ。'
+          'すまないね、まだバーのカウンターが開店準備中のようだ。\nCloudflare Pages の Workers AI バインディング（AI）を確認しておくれ。',
+        detail: 'env.AI binding is not configured'
       },
       503
     );
@@ -116,12 +166,14 @@ export async function onRequestPost(context) {
   let body;
   try {
     body = await request.json();
-  } catch {
+  } catch (err) {
     return jsonResponse(
       {
         error: 'INVALID_JSON',
+        status: 400,
         title: '注文がうまく聞き取れなかったよ',
-        message: 'もう一度最初から回答を送り直してみておくれ。'
+        message: 'もう一度最初から回答を送り直してみておくれ。',
+        detail: String(err?.message || 'Invalid JSON body')
       },
       400
     );
@@ -132,8 +184,10 @@ export async function onRequestPost(context) {
     return jsonResponse(
       {
         error: 'INVALID_ANSWERS',
+        status: 400,
         title: '5つの答えが揃っていないようだ',
-        message: 'すべての質問に答えてから、もう一度グラスを傾けておくれ。'
+        message: 'すべての質問に答えてから、もう一度グラスを傾けておくれ。',
+        detail: `Expected 5 answers, got ${answers.length}`
       },
       400
     );
@@ -151,25 +205,54 @@ export async function onRequestPost(context) {
     })
     .join('\n');
 
+  let aiResponse;
   try {
-    const aiResponse = await env.AI.run(MODEL_ID, {
+    aiResponse = await env.AI.run(MODEL_ID, {
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: formattedAnswers }
       ],
-      max_tokens: 450,
+      max_tokens: 1024,
       temperature: 0.7
     });
+  } catch (err) {
+    if (isQuotaOrCapacityError(err)) {
+      return jsonResponse(CAPACITY_FALLBACK, 429);
+    }
 
+    const detail = sanitizeText(err?.message || err, 260);
+    return jsonResponse(
+      {
+        error: 'AI_MODEL_ERROR',
+        status: 502,
+        title: '診断の調合に失敗してしまったよ',
+        message:
+          'すまないね、奥の棚からグラスを取り出す途中で手が滑ってしまったようだ。\n少し間を置いて、もう一度試してみておくれ。',
+        detail,
+        model: MODEL_ID
+      },
+      502
+    );
+  }
+
+  try {
     const rawText = extractAiText(aiResponse);
     const result = parseDiagnosisJson(rawText);
     return jsonResponse(result, 200);
   } catch (err) {
-    if (isQuotaOrCapacityError(err)) {
-      return jsonResponse(CAPACITY_FALLBACK, 503);
-    }
-
-    return jsonResponse(CAPACITY_FALLBACK, 503);
+    const detail = sanitizeText(err?.message || err, 260);
+    return jsonResponse(
+      {
+        error: 'PARSE_ERROR',
+        status: 502,
+        title: '診断書の文字がかすれてしまったよ',
+        message:
+          'マスターのメモが少し読みにくくなってしまったようだ。\nもう一度試せば、今度は綺麗に書き出せるはずだよ。',
+        detail,
+        model: MODEL_ID
+      },
+      502
+    );
   }
 }
 

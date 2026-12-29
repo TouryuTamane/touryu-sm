@@ -208,16 +208,22 @@
 
       <!-- 満員・エラー時フォールバック -->
       <div id="result-fallback" class="glass-card fallback-card" hidden>
-        <p class="eyebrow">CLOSED FOR TONIGHT</p>
+        <p id="fallback-eyebrow" class="eyebrow">CLOSED FOR TONIGHT</p>
         <div class="fallback-icon" aria-hidden="true">🍸</div>
         <h2 id="fallback-title" class="fallback-title">本日のカウンセリングは満員です</h2>
         <p id="fallback-message" class="fallback-message">
           すまないね、今夜はカウンターが満席になってしまったようだ。<br>
           翌朝9時に席がリセットされるから、またグラスを傾けに来ておくれ。
         </p>
-        <button id="btn-fallback-back" type="button" class="btn btn-ghost btn-block">
-          <span>バーの入口へ戻る</span>
-        </button>
+        <p id="fallback-detail" class="fallback-detail" hidden></p>
+        <div class="fallback-actions">
+          <button id="btn-fallback-retry" type="button" class="btn btn-primary btn-block" hidden>
+            <span>もう一度試す</span>
+          </button>
+          <button id="btn-fallback-back" type="button" class="btn btn-ghost btn-block">
+            <span>バーの入口へ戻る</span>
+          </button>
+        </div>
       </div>
     </section>
 

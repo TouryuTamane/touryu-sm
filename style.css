@@ -674,6 +674,14 @@ body {
   margin-top: 4px;
 }
 
+.share-hint {
+  margin: -4px 0 4px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
 /* フォールバック */
 .fallback-card {
   text-align: center;

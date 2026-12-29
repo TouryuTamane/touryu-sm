@@ -211,6 +211,8 @@
     answers: [],
     result: null,
     shareFullText: '',
+    cardBlob: null,
+    cardFile: null,
     loadingTimer: null,
     toastTimer: null
   };
@@ -220,6 +222,8 @@
     state.activeQuestions = pickRandomQuestions(QUESTION_POOL, QUIZ_COUNT);
     state.answers = state.activeQuestions.map(() => ({ choiceIndex: null, freeText: '' }));
     state.result = null;
+    state.cardBlob = null;
+    state.cardFile = null;
   }
 
   // DOM要素
@@ -504,6 +508,7 @@
     showScreen('result');
 
     drawQuadrantMap(el.quadrantCanvas, x, y);
+    prepareResultCardAssets();
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -706,10 +711,10 @@
   }
 
   /**
-   * 結果カード（2Dマップ＋タイプ名＋4軸スコア）をPNG画像として生成・保存
+   * 結果カード（2Dマップ＋タイプ名＋4軸スコア）の Canvas を生成
    */
-  function exportResultCardPng() {
-    if (!state.result) return;
+  function buildResultCardCanvas() {
+    if (!state.result) return null;
     const r = state.result;
     const x = clamp(r.dominance - r.submission, -100, 100);
     const y = clamp(r.proactivity - r.reactivity, -100, 100);
@@ -822,10 +827,50 @@
     ctx.font = '400 20px "JetBrains Mono", monospace';
     ctx.fillText(window.location.host || 'touryu-sm.pages.dev', W / 2, H - 68);
 
+    return canvas;
+  }
+
+  /**
+   * 結果カード PNG を Blob / File として生成
+   */
+  function createResultCardBlob() {
+    const canvas = buildResultCardCanvas();
+    if (!canvas) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      canvas.toBlob((blob) => resolve(blob), 'image/png');
+    });
+  }
+
+  async function prepareResultCardAssets() {
+    state.cardBlob = null;
+    state.cardFile = null;
+    const blob = await createResultCardBlob();
+    if (!blob) return null;
+    state.cardBlob = blob;
+    if (typeof File === 'function') {
+      state.cardFile = new File([blob], 'bar-touryu-result.png', { type: 'image/png' });
+    }
+    return { blob: state.cardBlob, file: state.cardFile };
+  }
+
+  function downloadBlobAsPng(blob) {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.download = `bar-touryu-result-${Date.now()}.png`;
-    link.href = canvas.toDataURL('image/png');
+    link.href = url;
     link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  /**
+   * 結果カードをPNG画像として保存
+   */
+  async function exportResultCardPng() {
+    const blob = state.cardBlob || (await createResultCardBlob());
+    if (!blob) return;
+    downloadBlobAsPng(blob);
+    showToast('結果カードをPNG画像として保存しました');
   }
 
   function wrapJapaneseText(ctx, text, maxWidth) {
@@ -864,18 +909,61 @@
     }, 3600);
   }
 
-  function handleShareXClick() {
-    if (!state.shareFullText) return;
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard
-        .writeText(state.shareFullText)
-        .then(() => {
-          showToast('テキストをコピーしました（投稿欄が空なら Ctrl+V で貼り付けできます）');
-        })
-        .catch(() => {
-          showToast('X の投稿画面を開きました');
-        });
+  function canNativeShareFile(file) {
+    if (!file || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
+      return false;
     }
+    try {
+      return navigator.canShare({ files: [file] });
+    } catch {
+      return false;
+    }
+  }
+
+  async function copyImageOrDownloadFallback() {
+    const blob = state.cardBlob || (await createResultCardBlob());
+    if (!blob) return;
+
+    if (
+      navigator.clipboard &&
+      typeof navigator.clipboard.write === 'function' &&
+      typeof ClipboardItem !== 'undefined'
+    ) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        showToast('画像をコピーしました！X の投稿画面で Ctrl+V で貼り付けできます');
+        return;
+      } catch {
+        // 画像コピー失敗時は PNG ダウンロードへフォールバック
+      }
+    }
+
+    downloadBlobAsPng(blob);
+    showToast('結果カード画像を保存しました！X の投稿画面に添付してください');
+  }
+
+  function handleShareXClick(event) {
+    if (!state.shareFullText) return;
+
+    // 1. スマホ等（Web Share API でファイル共有可能）: 1タップで画像＋テキストを直接シェア
+    if (canNativeShareFile(state.cardFile)) {
+      event.preventDefault();
+      navigator
+        .share({
+          files: [state.cardFile],
+          text: state.shareFullText
+        })
+        .catch((err) => {
+          if (err && err.name === 'AbortError') return;
+          // キャンセル以外の失敗時は通常リンクへフォールバック
+          copyImageOrDownloadFallback();
+          window.location.href = el.btnShareX.href;
+        });
+      return;
+    }
+
+    // 2. PCブラウザ等: <a> の通常遷移で x.com/intent/post を開きつつ、画像をクリップボードへコピー（失敗時はPNG保存）
+    copyImageOrDownloadFallback();
   }
 
   function resetAll() {

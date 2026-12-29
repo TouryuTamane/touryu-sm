@@ -1,4 +1,15 @@
-const MODEL_ID = '@cf/google/gemma-4-26b-a4b-it';
+const MODEL_CANDIDATES = [
+  {
+    id: '@cf/google/gemma-4-26b-a4b-it',
+    extraOptions: {
+      chat_template_kwargs: { enable_thinking: false }
+    }
+  },
+  {
+    id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    extraOptions: {}
+  }
+];
 
 const SYSTEM_PROMPT = `あなたは隠れ家バーのマスター。ユーザーの日常シチュエーション5問の回答からS/M・Dom/Sub特性を分析し、必ず以下のJSONのみを出力してください（マークダウンのコードブロック、前置き、解説は一切不要）。
 {
@@ -42,6 +53,15 @@ function sanitizeText(value, maxLen = 160) {
     .slice(0, maxLen);
 }
 
+function safePreview(obj, maxLen = 600) {
+  try {
+    const str = typeof obj === 'string' ? obj : JSON.stringify(obj);
+    return String(str ?? '').slice(0, maxLen);
+  } catch {
+    return '[unserializable response]';
+  }
+}
+
 function extractMessageContent(content) {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
@@ -60,12 +80,13 @@ function extractAiText(aiResult) {
   if (!aiResult) return '';
   if (typeof aiResult === 'string') return aiResult;
 
-  // Workers AI 標準形式 ({ response: "..." | {...} })
-  if (typeof aiResult.response === 'string' && aiResult.response.trim()) {
-    return aiResult.response;
+  // Workers AI 標準形式 ({ response: "..." | {...} } または { result: { response } })
+  const directResponse = aiResult.response ?? aiResult.result?.response;
+  if (typeof directResponse === 'string' && directResponse.trim()) {
+    return directResponse;
   }
-  if (aiResult.response && typeof aiResult.response === 'object') {
-    return JSON.stringify(aiResult.response);
+  if (directResponse && typeof directResponse === 'object') {
+    return JSON.stringify(directResponse);
   }
 
   // OpenAI 互換形式 ({ choices: [{ message: { content } }] } または { result: { choices: ... } })
@@ -77,6 +98,9 @@ function extractAiText(aiResult) {
     if (typeof msg?.text === 'string' && msg.text.trim()) return msg.text;
     if (typeof msg?.reasoning_content === 'string' && msg.reasoning_content.trim()) {
       return msg.reasoning_content;
+    }
+    if (typeof msg?.reasoning === 'string' && msg.reasoning.trim()) {
+      return msg.reasoning;
     }
   }
 
@@ -98,11 +122,9 @@ function parseDiagnosisJson(rawText) {
   }
 
   let parsed = null;
-  // まずそのままJSONとして試す
   try {
     parsed = JSON.parse(cleaned);
   } catch {
-    // 前後に余計なテキストがある場合は最初の { から最後の } を抽出
     const start = cleaned.indexOf('{');
     const end = cleaned.lastIndexOf('}');
     if (start === -1 || end === -1 || end <= start) {
@@ -205,55 +227,66 @@ export async function onRequestPost(context) {
     })
     .join('\n');
 
-  let aiResponse;
-  try {
-    aiResponse = await env.AI.run(MODEL_ID, {
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: formattedAnswers }
-      ],
-      max_tokens: 1024,
-      temperature: 0.7
-    });
-  } catch (err) {
-    if (isQuotaOrCapacityError(err)) {
-      return jsonResponse(CAPACITY_FALLBACK, 429);
-    }
+  let lastFailure = null;
 
-    const detail = sanitizeText(err?.message || err, 260);
-    return jsonResponse(
-      {
+  for (const candidate of MODEL_CANDIDATES) {
+    let aiResponse;
+    try {
+      aiResponse = await env.AI.run(candidate.id, {
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: formattedAnswers }
+        ],
+        max_tokens: 1024,
+        temperature: 0.7,
+        ...candidate.extraOptions
+      });
+    } catch (err) {
+      if (isQuotaOrCapacityError(err)) {
+        return jsonResponse(CAPACITY_FALLBACK, 429);
+      }
+
+      lastFailure = {
         error: 'AI_MODEL_ERROR',
         status: 502,
         title: '診断の調合に失敗してしまったよ',
         message:
           'すまないね、奥の棚からグラスを取り出す途中で手が滑ってしまったようだ。\n少し間を置いて、もう一度試してみておくれ。',
-        detail,
-        model: MODEL_ID
-      },
-      502
-    );
-  }
+        detail: sanitizeText(err?.message || err, 260),
+        model: candidate.id
+      };
+      continue;
+    }
 
-  try {
-    const rawText = extractAiText(aiResponse);
-    const result = parseDiagnosisJson(rawText);
-    return jsonResponse(result, 200);
-  } catch (err) {
-    const detail = sanitizeText(err?.message || err, 260);
-    return jsonResponse(
-      {
+    try {
+      const rawText = extractAiText(aiResponse);
+      const result = parseDiagnosisJson(rawText);
+      return jsonResponse(result, 200);
+    } catch (err) {
+      const errMsg = sanitizeText(err?.message || err, 200);
+      const rawPreview = safePreview(aiResponse, 600);
+      lastFailure = {
         error: 'PARSE_ERROR',
         status: 502,
         title: '診断書の文字がかすれてしまったよ',
         message:
           'マスターのメモが少し読みにくくなってしまったようだ。\nもう一度試せば、今度は綺麗に書き出せるはずだよ。',
-        detail,
-        model: MODEL_ID
-      },
-      502
-    );
+        detail: `${errMsg} | raw: ${rawPreview}`,
+        model: candidate.id
+      };
+    }
   }
+
+  return jsonResponse(
+    lastFailure || {
+      error: 'AI_MODEL_ERROR',
+      status: 502,
+      title: '診断の調合に失敗してしまったよ',
+      message: 'もう一度試してみておくれ。',
+      detail: 'Unknown failure'
+    },
+    502
+  );
 }
 
 export async function onRequestOptions() {

@@ -210,7 +210,9 @@
     activeQuestions: [],
     answers: [],
     result: null,
-    loadingTimer: null
+    shareFullText: '',
+    loadingTimer: null,
+    toastTimer: null
   };
 
   function initQuizSession() {
@@ -267,7 +269,8 @@
     fallbackMessage: document.getElementById('fallback-message'),
     fallbackDetail: document.getElementById('fallback-detail'),
     btnFallbackRetry: document.getElementById('btn-fallback-retry'),
-    btnFallbackBack: document.getElementById('btn-fallback-back')
+    btnFallbackBack: document.getElementById('btn-fallback-back'),
+    toast: document.getElementById('toast')
   };
 
   function showScreen(name) {
@@ -485,17 +488,18 @@
     el.resultAnalysis.textContent = result.analysis;
     el.resultCompatibility.textContent = result.compatibility;
 
-    // X シェアリンク更新（通常リンク + x.com/intent/tweet でPCのポップアップブロック回避）
+    // X シェアリンク更新（リダイレクトなしの x.com/intent/post?text=... を使用）
     const shareUrl = window.location.origin + window.location.pathname;
-    const shareText =
+    const fullShareText =
       `BAR TOURYU 深層特性カウンセリング結果\n` +
       `【${result.title}】\n` +
       `支配欲 ${result.dominance}% / 被支配欲 ${result.submission}% / 能動性 ${result.proactivity}% / 受動性 ${result.reactivity}%\n` +
       `座標: (${xLabel}, ${yLabel})\n` +
-      `#touryu_sm #SM診断`;
+      `#touryu_sm #SM診断\n` +
+      `${shareUrl}`;
 
-    el.btnShareX.href =
-      `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
+    state.shareFullText = fullShareText;
+    el.btnShareX.href = `https://x.com/intent/post?text=${encodeURIComponent(fullShareText)}`;
 
     showScreen('result');
 
@@ -850,8 +854,33 @@
     ctx.closePath();
   }
 
+  function showToast(message) {
+    if (!el.toast) return;
+    el.toast.textContent = message;
+    el.toast.hidden = false;
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => {
+      el.toast.hidden = true;
+    }, 3600);
+  }
+
+  function handleShareXClick() {
+    if (!state.shareFullText) return;
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard
+        .writeText(state.shareFullText)
+        .then(() => {
+          showToast('テキストをコピーしました（投稿欄が空なら Ctrl+V で貼り付けできます）');
+        })
+        .catch(() => {
+          showToast('X の投稿画面を開きました');
+        });
+    }
+  }
+
   function resetAll() {
     initQuizSession();
+    state.shareFullText = '';
     showScreen('intro');
   }
 
@@ -892,6 +921,7 @@
   });
 
   el.btnSavePng.addEventListener('click', exportResultCardPng);
+  el.btnShareX.addEventListener('click', handleShareXClick);
   el.btnRetry.addEventListener('click', resetAll);
   el.btnFallbackRetry.addEventListener('click', submitDiagnosis);
   el.btnFallbackBack.addEventListener('click', resetAll);

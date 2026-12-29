@@ -2,9 +2,9 @@
   'use strict';
 
   /**
-   * 固定の日常シチュエーション5問（AIは呼ばずフロントエンドのみで完結）
+   * 日常シチュエーションの質問プール（15問から毎回ランダムに5問を重複なく抽出）
    */
-  const QUESTIONS = [
+  const QUESTION_POOL = [
     {
       id: 1,
       theme: 'DINNER PLAN',
@@ -57,15 +57,146 @@
       id: 5,
       theme: 'SECRET RULE',
       title: 'ふたりだけの「小さな約束やルール」を作るとしたら、どれに一番惹かれる？',
-      desc: '最後の質問です。直感で一番しっくりくるものを選んでください。',
+      desc: 'ルールという枠組みの中に、心地よさかスリルか、どちらを求めますか。',
       choices: [
         '自分がルールを決め、相手がそれを律儀に守ってくれる関係',
         '相手が決めたルールを、自分が忠実に守り抜くことで満たされる関係',
         '破ったらちょっとした「罰ゲーム」がある、スリルと遊び心のある関係',
         '相手の気まぐれや要求に、自分がどこまで応えられるか試される関係'
       ]
+    },
+    {
+      id: 6,
+      theme: 'TEAM PROJECT',
+      title: '仕事や共同作業でプロジェクトを任されたとき、最も力を発揮できる役割は？',
+      desc: '日常のチームワークにも、無意識のポジション取りが表れます。',
+      choices: [
+        '全体の指揮を執り、メンバーの配置や進行を自分の手で采配するリーダー役',
+        '信頼できるリーダーの意図を完璧に汲み取り、期待以上に仕上げる右腕役',
+        'あえて難題やプレッシャーを投げかけて、周囲の限界を引き出す仕掛け人役',
+        '細かい指示や高いハードルを課されるほど燃えて、応えたくなる実務家役'
+      ]
+    },
+    {
+      id: 7,
+      theme: 'HOLIDAY DRIVE',
+      title: '休日のロングドライブ。車内での理想のポジションはどれに近い？',
+      desc: 'ハンドルを握るか、隣で委ねるか。移動時間の空気感を想像してください。',
+      choices: [
+        '自分がハンドルを握り、ルートも音楽もすべてエスコートしたい',
+        '助手席で相手の運転に身を任せ、飲み物を渡したりナビをして尽くしたい',
+        '助手席から「そっちの道で本当に合ってる？」と少し揺さぶって反応を楽しみたい',
+        '目的地すら聞かされず、相手の好きな場所へ連れ去られるようなドライブに憧れる'
+      ]
+    },
+    {
+      id: 8,
+      theme: 'GIFT CHOICE',
+      title: '大切な相手の誕生日プレゼント。選ぶときに一番ワクワクする瞬間は？',
+      desc: '贈り物には、相手をどう見ているかという密かな願望が宿ります。',
+      choices: [
+        '「これを身につけてほしい」と自分のセンスで相手を彩るイメージをしたとき',
+        '相手が欲しがっていたものをリサーチし、喜ぶ顔だけを考えて選んだとき',
+        '少し意外性のあるものを選んで、開けた瞬間の戸惑いと照れ顔を狙うとき',
+        '自分が贈るよりも、相手から「これが似合うから」と選ばれて贈られるとき'
+      ]
+    },
+    {
+      id: 9,
+      theme: 'SMALL MISTAKE',
+      title: '親しい相手がちょっとしたドジをして落ち込んでいる。あなたの最初の反応は？',
+      desc: '優しさの中にも、人それぞれの温度と距離感があります。',
+      choices: [
+        '「ほら、次からはこうしなよ」と手際よくフォローして頼もしさを見せる',
+        '「まったく、可愛いミスするね」と少しニヤリとからかってから慰める',
+        '「自分もよくやるから大丈夫」と隣に座って同じ目線で寄り添う',
+        '逆に自分がドジをして、相手から優しく窘められたり世話を焼かれたりする方が落ち着く'
+      ]
+    },
+    {
+      id: 10,
+      theme: 'MY OBSESSION',
+      title: '自分の「こだわり」やマイルールを、親しい相手と共有するとしたら？',
+      desc: '譲れない美学や生活リズムを、相手とどうすり合わせますか。',
+      choices: [
+        '自分のこだわりを丁寧に伝え、相手にもそのスタイルに染まってほしい',
+        '相手のこだわりを優先し、自分が相手の好みに合わせて変化する方が楽しい',
+        '相手のこだわりをあえて少し崩してみて、どんな反応をするか見たくなる',
+        '相手から「こうしてほしい」と細かく注文をつけられることに密かな喜びを感じる'
+      ]
+    },
+    {
+      id: 11,
+      theme: 'CAFE WAITING',
+      title: '待ち合わせに相手が15分遅れて駆けつけてきた。息を切らす相手にどう接する？',
+      desc: 'ちょっとしたハプニングへの返し方に、関係性の力学が滲み出ます。',
+      choices: [
+        '「焦らなくていいよ、席は取ってある」と余裕を見せて主導権を握る',
+        '「お仕置きにコーヒー一杯奢ってもらおうかな」と冗談めかして少し困らせる',
+        '「無事でよかった、ゆっくり休んで」と気遣い、相手のペースに合わせる',
+        '自分が遅れる側になって「ごめんなさい！」と頭を下げる場面の方が想像しやすい'
+      ]
+    },
+    {
+      id: 12,
+      theme: 'MOVIE NIGHT',
+      title: '週末の夜、部屋で映画を観ることに。作品選びと鑑賞中の雰囲気は？',
+      desc: 'リラックスした空間ほど、素の立ち位置が自然に現れます。',
+      choices: [
+        '自分のとっておきの一本を選び、相手の隣で反応をじっくり観察したい',
+        '相手が選んだ作品を素直に楽しみ、感想を聞きながら寄り添っていたい',
+        'あえて少し刺激の強い作品を選び、相手が動揺する横顔を見るのが好き',
+        '照明や飲み物まで相手にセッティングしてもらい、完全に委ねて観たい'
+      ]
+    },
+    {
+      id: 13,
+      theme: 'DEEP TALK',
+      title: 'バーのカウンターで相手と深い話になったとき、心地よい会話のバランスは？',
+      desc: '言葉のやり取りにも、導く側と委ねる側のリズムがあります。',
+      choices: [
+        '質問を重ねて相手の本音や秘密を少しずつ引き出していく側',
+        '相手の聞き上手な空気にほだされて、自分の弱音や本音をさらけ出す側',
+        'あえて核心を突く一言を投げて、相手の心が揺れる瞬間を楽しむ側',
+        '相手の言葉に深く頷き、価値観や考え方を素直に吸収したくなる側'
+      ]
+    },
+    {
+      id: 14,
+      theme: 'SCHEDULE TROUBLE',
+      title: '大事なイベント直前にトラブル発生！緊迫した空気の中で、あなたの心境は？',
+      desc: 'ピンチのとき、あなたのスイッチはどの方向に入りますか。',
+      choices: [
+        'むしろ冷静になり、周囲にテキパキ指示を出して状況を掌握したくなる',
+        '誰か信頼できる指揮官のもとで、言われた任務を完璧にこなすことに集中する',
+        '慌てる周囲を横目に、スリルを楽しみながら大胆な打開策を仕掛けたくなる',
+        '強いリーダーシップで「大丈夫、ついてこい」と引っ張ってくれる人に心底惚れる'
+      ]
+    },
+    {
+      id: 15,
+      theme: 'MORNING ROUTINE',
+      title: '休日の朝、相手と過ごす理想の目覚めはどれに近い？',
+      desc: '一日の始まりの空気感から、あなたの深層の距離感を映し出します。',
+      choices: [
+        '先に起きてコーヒーを淹れ、まだ眠そうな相手を自分のペースで起こす',
+        '相手より少し早く起きて朝食を用意し、「おはよう」と笑顔で迎えたい',
+        'なかなか起きない相手を少し意地悪にくすぐったり、ちょっかいを出して起こす',
+        '相手の声や気配で起こされ、「もう少し寝ていていいよ」と甘やかされたい'
+      ]
     }
   ];
+
+  const QUIZ_COUNT = 5;
+
+  function pickRandomQuestions(pool, count) {
+    const copy = pool.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, count);
+  }
 
   const LOADING_MESSAGES = [
     'あなたの5つの答えから、心の重心を測っています。',
@@ -76,10 +207,18 @@
   // 状態管理
   const state = {
     currentIndex: 0,
-    answers: QUESTIONS.map(() => ({ choiceIndex: null, freeText: '' })),
+    activeQuestions: [],
+    answers: [],
     result: null,
     loadingTimer: null
   };
+
+  function initQuizSession() {
+    state.currentIndex = 0;
+    state.activeQuestions = pickRandomQuestions(QUESTION_POOL, QUIZ_COUNT);
+    state.answers = state.activeQuestions.map(() => ({ choiceIndex: null, freeText: '' }));
+    state.result = null;
+  }
 
   // DOM要素
   const screens = {
@@ -142,13 +281,14 @@
 
   function renderQuestion() {
     const idx = state.currentIndex;
-    const q = QUESTIONS[idx];
+    const total = state.activeQuestions.length;
+    const q = state.activeQuestions[idx];
     const saved = state.answers[idx];
 
-    el.stepLabel.textContent = `Q 0${idx + 1} / 0${QUESTIONS.length}`;
+    el.stepLabel.textContent = `Q 0${idx + 1} / 0${total}`;
     el.quizTheme.textContent = q.theme;
     el.progressTrack.setAttribute('aria-valuenow', String(idx + 1));
-    el.progressFill.style.width = `${((idx + 1) / QUESTIONS.length) * 100}%`;
+    el.progressFill.style.width = `${((idx + 1) / total) * 100}%`;
 
     el.questionTitle.textContent = q.title;
     el.questionDesc.textContent = q.desc;
@@ -189,7 +329,7 @@
 
     el.btnPrev.disabled = idx === 0;
     el.btnNextLabel.textContent =
-      idx === QUESTIONS.length - 1 ? '診断結果を見る' : '次の質問へ';
+      idx === total - 1 ? '診断結果を見る' : '次の質問へ';
   }
 
   function showQuizError(msg) {
@@ -233,7 +373,7 @@
     startLoadingCycle();
 
     const payload = {
-      answers: QUESTIONS.map((q, idx) => {
+      answers: state.activeQuestions.map((q, idx) => {
         const ans = state.answers[idx];
         return {
           question: q.title,
@@ -345,7 +485,7 @@
     el.resultAnalysis.textContent = result.analysis;
     el.resultCompatibility.textContent = result.compatibility;
 
-    // X シェアリンク更新
+    // X シェアリンク更新（通常リンク + x.com/intent/tweet でPCのポップアップブロック回避）
     const shareUrl = window.location.origin + window.location.pathname;
     const shareText =
       `BAR TOURYU 深層特性カウンセリング結果\n` +
@@ -355,7 +495,7 @@
       `#touryu_sm #SM診断`;
 
     el.btnShareX.href =
-      `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
+      `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
 
     showScreen('result');
 
@@ -711,15 +851,13 @@
   }
 
   function resetAll() {
-    state.currentIndex = 0;
-    state.answers = QUESTIONS.map(() => ({ choiceIndex: null, freeText: '' }));
-    state.result = null;
+    initQuizSession();
     showScreen('intro');
   }
 
   // イベント登録
   el.btnStart.addEventListener('click', () => {
-    state.currentIndex = 0;
+    initQuizSession();
     renderQuestion();
     showScreen('quiz');
   });
@@ -745,7 +883,7 @@
       return;
     }
 
-    if (state.currentIndex < QUESTIONS.length - 1) {
+    if (state.currentIndex < state.activeQuestions.length - 1) {
       state.currentIndex += 1;
       renderQuestion();
     } else {

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>BAR TOURYU | S/M・Dom/Sub 深層特性カウンセリング</title>
+  <meta name="description" content="大人の隠れ家バーで受ける、日常シチュエーション5問のS/M・Dom/Sub深層特性分析。LUNA風2次元象限マップと4軸パラメーターであなたの夜の輪郭を映し出します。">
+  <meta name="theme-color" content="#090a10">
+
+  <!-- OGP -->
+  <meta property="og:title" content="BAR TOURYU | S/M・Dom/Sub 深層特性カウンセリング">
+  <meta property="og:description" content="たった5つの日常シチュエーションから、あなたの支配・従属・加虐・被虐のバランスをバーのマスターが静かに読み解きます。">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+JP:wght@300;400;500;700&family=Shippori+Mincho:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="glow glow-crimson"></div>
+    <div class="glow glow-indigo"></div>
+    <div class="scanlines"></div>
+  </div>
+
+  <main class="app-shell">
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">BAR TOURYU</span>
+        <span class="brand-tag">SM / DS ANALYSIS</span>
+      </div>
+    </header>
+
+    <!-- 1. トップ画面 -->
+    <section id="screen-intro" class="screen is-active" aria-labelledby="intro-title">
+      <div class="glass-card intro-card">
+        <p class="eyebrow">PRIVATE COUNSELING // 05 QUESTIONS</p>
+        <h1 id="intro-title" class="hero-title">
+          今夜、あなたの<br>
+          <span class="accent-text">隠れた輪郭</span>を<br>
+          グラスに映そう。
+        </h1>
+        <p class="master-quote">
+          「いらっしゃい。ここは少し変わった隠れ家バーでね。<br>
+          日常の些細な5つの場面を答えてもらうだけで、あなたの内側にある『支配』と『従属』、『加虐』と『被虐』の座標を静かに測ってみせよう。」
+        </p>
+
+        <div class="feature-pills" aria-label="診断の特徴">
+          <span class="pill">所要時間 約1分</span>
+          <span class="pill">2D象限マップ生成</span>
+          <span class="pill">結果カードPNG保存</span>
+        </div>
+
+        <button id="btn-start" type="button" class="btn btn-primary btn-block">
+          <span>カウンターに座る</span>
+          <span class="btn-arrow" aria-hidden="true">→</span>
+        </button>
+
+        <p class="footnote">
+          ※ エンターテインメント目的の心理傾向分析です。回答内容はサーバーに保存されません。
+        </p>
+      </div>
+    </section>
+
+    <!-- 2. 質問画面 -->
+    <section id="screen-quiz" class="screen" aria-labelledby="question-title" hidden>
+      <div class="glass-card quiz-card">
+        <div class="quiz-header">
+          <span id="quiz-step-label" class="mono-badge">Q 01 / 05</span>
+          <span id="quiz-theme" class="quiz-theme">SITUATION</span>
+        </div>
+
+        <div class="progress-track" role="progressbar" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" id="quiz-progress-track">
+          <div id="quiz-progress-fill" class="progress-fill" style="width: 20%;"></div>
+        </div>
+
+        <h2 id="question-title" class="question-title"></h2>
+        <p id="question-desc" class="question-desc"></p>
+
+        <div id="choices-container" class="choices-list" role="radiogroup" aria-labelledby="question-title"></div>
+
+        <div class="free-input-wrap">
+          <label for="free-text" class="free-input-label">
+            自由記述（任意・選択肢の補足や本音があれば）
+          </label>
+          <textarea
+            id="free-text"
+            class="free-textarea"
+            rows="2"
+            maxlength="120"
+            placeholder="例：普段は合わせるけれど、心の中では主導権を握りたい…"
+          ></textarea>
+          <div class="char-counter"><span id="char-count">0</span> / 120</div>
+        </div>
+
+        <p id="quiz-error" class="inline-error" role="alert" hidden></p>
+
+        <div class="quiz-actions">
+          <button id="btn-prev" type="button" class="btn btn-ghost">戻る</button>
+          <button id="btn-next" type="button" class="btn btn-primary">
+            <span id="btn-next-label">次の質問へ</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ローディング画面 -->
+    <section id="screen-loading" class="screen" aria-live="polite" hidden>
+      <div class="glass-card loading-card">
+        <div class="cocktail-loader" aria-hidden="true">
+          <div class="loader-ring"></div>
+          <div class="loader-ring loader-ring-inner"></div>
+          <div class="loader-heart">♥</div>
+        </div>
+        <p class="eyebrow">ANALYZING YOUR PROFILE</p>
+        <h2 class="loading-title">マスターがグラスを傾けています…</h2>
+        <p id="loading-message" class="loading-message">あなたの5つの答えから、心の重心を測っています。</p>
+      </div>
+    </section>
+
+    <!-- 4. 診断結果画面 -->
+    <section id="screen-result" class="screen" aria-labelledby="result-title" hidden>
+      <!-- 正常結果 -->
+      <div id="result-content" class="result-stack">
+        <article class="glass-card result-hero-card">
+          <p class="eyebrow">DIAGNOSIS RESULT // BAR TOURYU</p>
+          <h2 id="result-title" class="result-title"></h2>
+          <div id="result-coord-pill" class="coord-pill"></div>
+
+          <!-- 2次元象限マップ（LUNA風方眼紙） -->
+          <div class="quadrant-frame">
+            <canvas id="quadrant-canvas" width="680" height="680" aria-label="2次元象限マップ"></canvas>
+          </div>
+          <p class="map-caption">
+            縦軸: Sadism（加虐） ↔ Masochism（被虐） ／ 横軸: Sub（従属） ↔ Dom（支配）
+          </p>
+        </article>
+
+        <!-- 4軸パラメーター -->
+        <article class="glass-card metrics-card">
+          <h3 class="section-heading">4軸パラメーター</h3>
+          <div class="metrics-list">
+            <div class="metric-row">
+              <div class="metric-head">
+                <span class="metric-name">支配欲 <small>Dominance</small></span>
+                <span id="val-dominance" class="metric-val">0%</span>
+              </div>
+              <div class="bar-track"><div id="bar-dominance" class="bar-fill bar-dom"></div></div>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-head">
+                <span class="metric-name">被支配欲 <small>Submission</small></span>
+                <span id="val-submission" class="metric-val">0%</span>
+              </div>
+              <div class="bar-track"><div id="bar-submission" class="bar-fill bar-sub"></div></div>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-head">
+                <span class="metric-name">能動性 <small>Proactivity / S</small></span>
+                <span id="val-proactivity" class="metric-val">0%</span>
+              </div>
+              <div class="bar-track"><div id="bar-proactivity" class="bar-fill bar-pro"></div></div>
+            </div>
+
+            <div class="metric-row">
+              <div class="metric-head">
+                <span class="metric-name">受動性 <small>Reactivity / M</small></span>
+                <span id="val-reactivity" class="metric-val">0%</span>
+              </div>
+              <div class="bar-track"><div id="bar-reactivity" class="bar-fill bar-rea"></div></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 精密分析 -->
+        <article class="glass-card analysis-card">
+          <h3 class="section-heading">マスターの精密分析</h3>
+          <p id="result-analysis" class="analysis-text"></p>
+        </article>
+
+        <!-- 相性が良いタイプ -->
+        <article class="glass-card compatibility-card">
+          <h3 class="section-heading">相性が良いタイプ</h3>
+          <p id="result-compatibility" class="compatibility-text"></p>
+        </article>
+
+        <!-- シェア＆保存アクション -->
+        <div class="result-actions">
+          <button id="btn-save-png" type="button" class="btn btn-primary btn-block">
+            <span>結果カードをPNG画像で保存</span>
+          </button>
+          <a id="btn-share-x" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-x btn-block">
+            <span>𝕏 で結果をシェアする</span>
+          </a>
+          <button id="btn-retry" type="button" class="btn btn-ghost btn-block">
+            <span>もう一度カウンセリングを受ける</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 満員・エラー時フォールバック -->
+      <div id="result-fallback" class="glass-card fallback-card" hidden>
+        <p class="eyebrow">CLOSED FOR TONIGHT</p>
+        <div class="fallback-icon" aria-hidden="true">🍸</div>
+        <h2 id="fallback-title" class="fallback-title">本日のカウンセリングは満員です</h2>
+        <p id="fallback-message" class="fallback-message">
+          すまないね、今夜はカウンターが満席になってしまったようだ。<br>
+          翌朝9時に席がリセットされるから、またグラスを傾けに来ておくれ。
+        </p>
+        <button id="btn-fallback-back" type="button" class="btn btn-ghost btn-block">
+          <span>バーの入口へ戻る</span>
+        </button>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>© BAR TOURYU / touryu-sm</p>
+    </footer>
+  </main>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
